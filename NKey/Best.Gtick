@@ -1,0 +1,85 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local player = Players.LocalPlayer
+
+-- Hàm tìm Tool đúng trong toàn game (ưu tiên Storage trước)
+local function findTool(toolName)
+
+	-- 1. ReplicatedStorage
+	if ReplicatedStorage:FindFirstChild(toolName, true) then
+		return ReplicatedStorage:FindFirstChild(toolName, true)
+	end
+	
+	-- 2. ServerStorage
+	if ServerStorage:FindFirstChild(toolName, true) then
+		return ServerStorage:FindFirstChild(toolName, true)
+	end
+	
+	-- 3. Workspace (trường hợp đang có trên map)
+	if workspace:FindFirstChild(toolName, true) then
+		return workspace:FindFirstChild(toolName, true)
+	end
+	
+	return nil
+end
+
+-- Bảng tránh trùng UI
+local added = {}
+
+for _, obj in ipairs(game:GetDescendants()) do
+	if obj:IsA("Tool") and obj.Name:lower():find("fruit") then
+		
+		if not added[obj.Name] then
+			added[obj.Name] = true
+			
+			-- Frame
+			local item = Instance.new("Frame")
+			item.Size = UDim2.new(1, -10, 0, 45)
+			item.BackgroundColor3 = Color3.fromRGB(35,35,55)
+			item.BorderSizePixel = 0
+			item.Parent = scroll
+			
+			local corner = Instance.new("UICorner", item)
+			corner.CornerRadius = UDim.new(0,12)
+
+			local text = Instance.new("TextButton")
+			text.Size = UDim2.new(1, -20, 1, 0)
+			text.Position = UDim2.new(0, 10, 0, 0)
+			text.BackgroundTransparency = 1
+			text.Text = obj.Name
+			text.TextColor3 = Color3.new(1,1,1)
+			text.TextScaled = true
+			text.Font = Enum.Font.GothamBold
+			text.Parent = item
+
+			-- FIX CONNECT (tránh spam nhiều lần)
+			local debounce = false
+
+			text.MouseButton1Click:Connect(function()
+				if debounce then return end
+				debounce = true
+				
+				local foundTool = findTool(obj.Name)
+				
+				if foundTool and foundTool:IsA("Tool") then
+					
+					-- Xóa tool trùng trong Backpack
+					for _, v in ipairs(player.Backpack:GetChildren()) do
+						if v:IsA("Tool") and v.Name == obj.Name then
+							v:Destroy()
+						end
+					end
+					
+					-- Clone chuẩn
+					local newTool = foundTool:Clone()
+					newTool.Parent = player.Backpack
+				end
+				
+				task.wait(0.5)
+				debounce = false
+			end)
+		end
+	end
+end
